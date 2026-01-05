@@ -27,5 +27,8 @@ bash cm_run.sh <NGPUs> <PORT>
 For evaluation, run the following command:
 
 ```bash
-bash cm_eval.sh <NGPUs> <PORT> --resume <CKPT_PATH> 
+bash cm_eval.sh <NGPUs> <PORT> --resume <CKPT_PATH>
 ```
+
+## ImageNet training
+you can see imagenet training code on imgnet branch
