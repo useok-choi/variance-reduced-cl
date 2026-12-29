@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vrCL: Towards Efficient Consistency Models via Variance-Reduced Distillation</title>
+<meta name="description" content="vrCL (IEEE TNNLS): training consistency models with the stability of distillation at the cost of consistency training, by letting the student build its own low-variance reference sample.">
+<meta property="og:title" content="vrCL: Towards Efficient Consistency Models via Variance-Reduced Distillation">
+<meta property="og:description" content="Stable, teacher-free training of consistency models. IEEE TNNLS.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%232f5d6e%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2243%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-weight%3D%22700%22%20font-size%3D%2230%22%20fill%3D%22%23fff%22%3Evr%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light;
+  --bg:#f8f8f6; --card:#ffffff; --ink:#1f2326; --sub:#5d6468; --faint:#8b9296; --line:#e4e5e1;
+  --acc:#2f5d6e;        /* vrCL */
+  --acc-soft:#ecf2f3;
+  --num:#8a9a9f;        /* section numbers */
+  --base:#a4abb0;       /* baselines */
+  --cd:#b48a68;         /* consistency distillation */
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--acc)}
+p{margin:0 0 14px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0;letter-spacing:-.005em}
+.col{max-width:820px;margin:0 auto;padding:0 max(22px,env(safe-area-inset-left,0px))}
+section{padding:64px 0;border-top:1px solid var(--line)}
+section.first{border-top:0;padding-top:8px}
+.m .katex{font-size:1.06em}
+.small{font-size:14px;color:var(--sub)}
+.cap{font-size:13.5px;color:var(--sub);text-align:center;margin-top:10px}
+b,strong{font-weight:600}
+
+/* header */
+header{padding:76px 0 34px;text-align:center}
+.venue{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--sub)}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.18;margin:18px auto 0;max-width:27ch;color:var(--ink);font-weight:600}
+h1 span{color:var(--acc)}
+.subtitle{font-family:var(--serif);font-size:clamp(22px,3vw,30px);line-height:1.3;color:var(--ink);margin:18px auto 0;max-width:30ch;font-weight:400}
+.authors{margin-top:24px;font-size:16px;display:flex;flex-wrap:wrap;justify-content:center;row-gap:2px}
+.authors .nm{white-space:nowrap}
+.authors .dot{color:var(--faint);margin:0 8px}
+.aff{color:var(--sub);font-size:14.5px;margin-top:4px}
+.links{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:24px}
+.links a{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14.5px;font-weight:500}
+.links a:hover{border-color:#c8cbc6}
+.links a[aria-disabled=true]{color:var(--faint);cursor:default}
+.links svg{width:16px;height:16px}
+
+/* prose */
+.intro p:not(.question):not(.cap){font-size:16.5px}
+.question{font-family:var(--serif);font-size:clamp(25px,3.6vw,34px);color:var(--acc);text-align:center;margin:40px auto 6px;line-height:1.3;max-width:28ch;font-weight:600}
+.answer{font-family:var(--serif);font-size:clamp(24px,3.2vw,31px);color:var(--acc);text-align:center;margin:46px auto 0;line-height:1.3;max-width:30ch;font-weight:600}
+h2{font-size:clamp(28px,4vw,36px);line-height:1.2;margin-bottom:20px}
+h2 .n{color:var(--num);margin-right:.3em}
+h3{font-size:20px;margin:30px 0 10px}
+.eq{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 16px;margin:18px 0;overflow-x:auto;text-align:center;font-size:18px}
+.eq .katex{font-size:1.05em}
+.eq .katex-display{margin:.2em 0}
+@media(max-width:560px){.eq{font-size:14.5px;padding:14px 10px}}
+.katex .hlc{color:var(--acc)}
+.katex .cdc{color:var(--cd)}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin:22px 0}
+.card .title{font-family:var(--serif);font-weight:600;font-size:17px;margin-bottom:12px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.head .title{margin:0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{font:inherit;font-size:13.5px;min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--sub);cursor:pointer}
+.tabs button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--acc-soft);font-weight:600}
+.paper{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:22px 0;overflow-x:auto}
+.paper img{width:100%;height:auto}
+@media(max-width:600px){.paper img.wide{min-width:560px}}
+
+/* two-up comparison */
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0}
+.vs .k{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.vs .k h4{margin:0 0 4px;font-family:var(--serif);font-size:17px;font-weight:600}
+.vs .k p{font-size:14.5px;color:var(--sub);margin:0}
+.vs .k .tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;margin-top:10px;padding:2px 8px;border-radius:5px;background:#f1f1ee;color:var(--sub)}
+@media(max-width:600px){.vs{grid-template-columns:1fr}}
+
+/* tables */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 12px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;font-size:13.5px;color:var(--sub);border-bottom:1.5px solid var(--ink)}
+th:first-child,td:first-child{text-align:left}
+tr.me td{background:var(--acc-soft)}
+tr.me td:first-child{color:var(--acc);font-weight:600}
+td.b{font-weight:700}
+td .u{color:var(--faint);font-size:12.5px}
+.tnote{font-size:13px;color:var(--sub);margin-top:8px;text-align:center}
+
+/* charts */
+.chart svg{width:100%;display:block;overflow:visible}
+.chart text{font-family:Inter,system-ui,sans-serif;font-size:12px;fill:var(--sub)}
+.chart .ax{stroke:var(--line)}
+.chart .lab{font-size:12.5px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:13px;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+
+/* ablation steps */
+.steps{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;margin:18px 0}
+.steps .r{display:grid;grid-template-columns:minmax(0,1fr) 4.2em 4.4em;gap:12px;align-items:center;padding:11px 18px;border-top:1px solid var(--line);font-size:14.5px}
+.steps .r:first-child{border-top:0}
+.steps .r b{text-align:right;font-variant-numeric:tabular-nums}
+.steps .r .d{text-align:right;color:var(--acc);font-size:13px;font-variant-numeric:tabular-nums}
+.steps .r.me{background:var(--acc-soft)}
+.steps .r.me span:first-child{color:var(--acc);font-weight:600}
+
+/* samples */
+.prog figure{margin:0}
+.prog img{width:100%;border-radius:4px}
+.prog .rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.prog .rl{font-size:12.5px;color:var(--sub);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;line-height:1.2}
+.prog .rl.me{color:var(--acc);font-weight:600}
+.samples{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.samples img{width:100%;max-width:520px;margin:0 auto;border-radius:6px;image-rendering:auto}
+
+/* citation */
+pre{background:#22272b;color:#e9ecee;border-radius:8px;padding:18px 20px;font-size:13.5px;line-height:1.6;overflow-x:auto;margin:0}
+.cite{position:relative}
+.cpy{position:absolute;top:10px;right:10px;font:inherit;font-size:13px;min-height:34px;padding:0 12px;border:0;border-radius:6px;background:#3b4248;color:#fff;cursor:pointer}
+footer{padding:28px 0 40px;color:var(--faint);font-size:13.5px;text-align:center;border-top:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="col">
+    <div class="venue">IEEE Transactions on Neural Networks and Learning Systems (TNNLS)</div>
+    <h1>Towards Efficient Consistency Models via Variance-Reduced Distillation</h1>
+    <div class="authors"><span class="nm">Useok Choi</span><span class="dot">·</span><span class="nm">Seungjoon Lee</span><span class="dot">·</span><span class="nm">MyeongAh Cho</span></div>
+    <div class="aff">Kyung Hee University</div>
+    <div class="links">
+      <a aria-disabled="true" role="link" title="Coming soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Paper (soon)</a>
+      <a aria-disabled="true" role="link" title="Coming soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>arXiv (soon)</a>
+      <a href="https://github.com/useok-choi/variance-reduced-cl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Code</a>
+    </div>
+  </div>
+</header>
+
+<section class="first">
+  <div class="col intro">
+    <div class="paper"><img class="wide" src="assets/overall.webp" width="2738" height="1167" alt="Overview of vrCL. A noisy sample x_t is drawn by the forward process. The reference sample is an interpolation between an unbiased estimate from reference data and a student-guided sample built from the student's own prediction. Only the student is trained; no teacher is evaluated."></div>
+    <p class="cap">vrCL builds the reference sample from the student's own prediction and an unbiased estimate, and shifts between them during training. No teacher is evaluated.</p>
+
+    <p style="margin-top:34px">A consistency model maps any point of a diffusion trajectory to its endpoint in one step. It is trained by asking two points of the same trajectory, <span class="m" data-tex="\mathbf{x}_t">x_t</span> and a less noisy <span class="m" data-tex="\mathbf{x}_r">x_r</span>, to give the same answer.</p>
+    <p>How <span class="m" data-tex="\mathbf{x}_r">x_r</span> is obtained decides almost everything about training. Consistency distillation asks a pretrained diffusion teacher, which is stable but costs an extra network call every iteration. Consistency training uses a one-sample estimate, which is free but noisy.</p>
+    <p class="question">Can a consistency model train with the stability of distillation, at the cost of consistency training?</p>
+  </div>
+</section>
+
+<section id="tradeoff">
+  <div class="col">
+    <h2><span class="n">1.</span>Stability costs a teacher</h2>
+    <div class="vs">
+      <div class="k"><h4>Consistency distillation</h4><p><span class="m" data-tex="\mathbf{x}_r">x_r</span> is one ODE step from <span class="m" data-tex="\mathbf{x}_t">x_t</span> with the teacher's score: low variance, but one teacher call per iteration.</p><span class="tag">stable · costly</span></div>
+      <div class="k"><h4>Consistency training</h4><p><span class="m" data-tex="\mathbf{x}_r=\mathbf{x}_0+r\,\boldsymbol{\epsilon}">x_r = x_0 + r ε</span> from the same noise: unbiased and free, but a single-sample estimate with high variance.</p><span class="tag">cheap · noisy</span></div>
+    </div>
+    <p>Starting both from the same pretrained diffusion model with identical settings on CIFAR-10, distillation reaches a given FID in far fewer iterations, yet each iteration is slower. Their total compute ends up about the same.</p>
+    <div class="tw">
+      <table>
+        <thead><tr><th></th><th>sec / kimg</th><th>Iterations</th><th>GFLOPs</th><th>FID</th></tr></thead>
+        <tbody>
+          <tr><td>Consistency distillation</td><td>5.43</td><td>80k</td><td>5.11M</td><td>7.89</td></tr>
+          <tr><td>Consistency training</td><td>4.09</td><td>135k</td><td>5.75M</td><td>7.78</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tnote">The teacher's share grows with model size, data and iteration count.</p>
+    <p class="answer">The reference sample decides both stability and cost.</p>
+  </div>
+</section>
+
+<section id="student">
+  <div class="col">
+    <h2><span class="n">2.</span>Let the student build the reference</h2>
+    <p>The student is initialized from the pretrained diffusion model, so early in training its own prediction <span class="m" data-tex="f_\theta(\mathbf{x}_t,t)">f_θ(x_t, t)</span> is already a good estimate of the clean sample. One Euler step of the probability-flow ODE with that prediction gives a low-variance reference:</p>
+    <div class="eq m" data-d="1" data-tex="\mathbf{x}_r^{\theta}=\frac{r}{t}\,\mathbf{x}_t+\Big(1-\frac{r}{t}\Big)\,\htmlClass{hlc}{f_\theta(\mathbf{x}_t,t)}">x_r^θ = (r/t) x_t + (1 − r/t) f_θ(x_t, t)</div>
+    <p>The prediction is the one the consistency loss computes anyway, so building <span class="m" data-tex="\mathbf{x}_r^{\theta}">x_r^θ</span> costs nothing. Training needs two student evaluations per iteration, the same as consistency training, where distillation needs at least three.</p>
+
+    <h3>A closer estimate of the true score</h3>
+    <p>Measured against a teacher-guided estimate during training, the student-guided reference stays close to it, while the unbiased one-sample estimate of consistency training deviates widely, most of all early on.</p>
+    <div class="paper"><img class="wide" src="assets/score_comparison.svg" width="1217" height="497" alt="Score estimates over training iterations. The teacher-guided estimate is black, the unbiased estimate of consistency training is blue, and vrCL is orange. The vrCL curve stays near the teacher; the blue curve deviates widely, especially early." loading="lazy"></div>
+    <p class="cap">Black: teacher-guided estimate. Blue: unbiased estimate (CT). Orange: vrCL. Shaded: error against the teacher.</p>
+
+    <p class="answer">Reuse the student's own prediction: stable like distillation, as cheap as training.</p>
+  </div>
+</section>
+
+<section id="schedule">
+  <div class="col">
+    <h2><span class="n">3.</span>Shift from stable to unbiased</h2>
+    <p>The student-guided reference is a one-step approximation, and the student learns endpoints rather than the local ODE direction. As training goes on it can drift. vrCL therefore mixes it with the unbiased sample <span class="m" data-tex="\mathbf{x}_r">x_r</span> and moves the weight toward the unbiased side over training:</p>
+    <div class="eq m" data-d="1" data-sm="\begin{gathered}\hat{\mathbf{x}}_r^{\theta}=\beta(k)\,\mathbf{x}_r+\big(1-\beta(k)\big)\,\mathbf{x}_r^{\theta}\\ \beta(k)=\tanh\!\Big(s\cdot\Big\lfloor\frac{k}{K/n}\Big\rfloor\Big)\end{gathered}" data-tex="\hat{\mathbf{x}}_r^{\theta}=\beta(k)\,\mathbf{x}_r+\big(1-\beta(k)\big)\,\mathbf{x}_r^{\theta},\qquad \beta(k)=\tanh\!\Big(s\cdot\Big\lfloor\frac{k}{K/n}\Big\rfloor\Big)">x̂_r = β x_r + (1 − β) x_r^θ, β(k) = tanh(s · ⌊k / (K/n)⌋)</div>
+
+    <div class="card">
+      <div class="head"><div class="title">Weight on the unbiased sample, β(k), over training (n = 20)</div>
+        <div class="tabs" role="group" aria-label="Growth rate s" id="stabs"></div></div>
+      <div class="chart" id="beta" role="img" aria-label="Staircase schedule of beta over training iterations for the selected growth rate."><svg></svg></div>
+    </div>
+    <p>Early iterations lean on the student-guided reference, like distillation; late iterations lean on the unbiased sample, like consistency training. The growth rate <span class="m" data-tex="s">s</span> sets where between the two regimes training sits: a large <span class="m" data-tex="s">s</span> behaves like consistency training, a small one keeps the low-variance reference longer. <span class="m" data-tex="s=1/2">s = 1/2</span>, <span class="m" data-tex="n=20">n = 20</span> works well across settings.</p>
+    <p>Two inexpensive additions complete the method. The unbiased sample is stabilized by averaging the score over the other samples in the minibatch with importance weights, at no extra network cost. And the convolutional layers of the backbone, 85.8% of its parameters, are frozen, since the pretrained model already handles local denoising.</p>
+
+    <p class="answer">Start like distillation, finish like training.</p>
+  </div>
+</section>
+
+<section id="results">
+  <div class="col">
+    <h2><span class="n">4.</span>Results</h2>
+
+    <h3>Each component helps</h3>
+    <p>CIFAR-10, 1-step FID (lower is better), adding one component at a time to the ECT baseline.</p>
+    <div class="steps" id="steps"></div>
+
+    <h3>Better at every training budget</h3>
+    <p>On CIFAR-10 against ECT, the efficient consistency-training framework vrCL builds on, with the same architecture and the same training time per iteration. The gap is largest when training is shortest.</p>
+    <div class="card">
+      <div class="head"><div class="title">FID over training iterations (CIFAR-10)</div>
+        <div class="tabs" role="group" aria-label="Sampling steps" id="btabs"></div></div>
+      <div class="chart" id="budget" role="img" aria-label="FID at 100k, 200k and 400k iterations for ECT and vrCL."><svg></svg></div>
+      <div class="legend"><span><i style="background:var(--base)"></i>ECT</span><span><i style="background:var(--acc)"></i>vrCL</span></div>
+    </div>
+
+    <h3>Among consistency-training methods</h3>
+    <p>vrCL reaches a 2-step FID of 2.02 on CIFAR-10 in 100k iterations, below iCT-deep's 2.24 after 400k iterations with a larger network.</p>
+    <div class="card">
+      <div class="head"><div class="title">FID, consistency training without a teacher</div>
+        <div class="tabs" role="group" aria-label="Dataset" id="ttabs"></div></div>
+      <div class="tw"><table id="ctab"></table></div>
+    </div>
+
+    <h3>Across model scales</h3>
+    <p>On ImageNet 64×64 with EDM2 backbones from S to XL, vrCL matches or improves on ECT at every size.</p>
+    <div class="tw">
+      <table>
+        <thead><tr><th></th><th></th><th>EDM2-S</th><th>EDM2-M</th><th>EDM2-L</th><th>EDM2-XL</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="2">1-step</td><td>ECT</td><td>5.51</td><td>3.67</td><td>3.55</td><td>3.35</td></tr>
+          <tr class="me"><td style="color:var(--acc);font-weight:600">vrCL</td><td class="b">5.17</td><td class="b">3.54</td><td class="b">3.33</td><td class="b">3.31</td></tr>
+          <tr><td rowspan="2">2-step</td><td>ECT</td><td class="b">3.18</td><td>2.35</td><td>2.14</td><td>1.96</td></tr>
+          <tr class="me"><td style="color:var(--acc);font-weight:600">vrCL</td><td>3.23</td><td class="b">2.18</td><td class="b">2.11</td><td>1.96</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="answer">Lower FID at the same budget, with no teacher at training time.</p>
+  </div>
+</section>
+
+<section id="samples">
+  <div class="col">
+    <h2>Samples</h2>
+    <div class="card">
+      <div class="head"><div class="title" id="stitle">Reconstructions during training</div>
+        <div class="tabs" role="group" aria-label="Dataset" id="xtabs"></div></div>
+      <div class="prog">
+        <img id="pimg" src="assets/cifar_progress.webp" alt="Reconstructions over training iterations, vrCL top row and ECT bottom row, on CIFAR-10.">
+      </div>
+      <p class="cap">Top row vrCL, bottom row baseline; columns go from early to late training. vrCL recovers structure earlier.</p>
+      <div class="samples" style="margin-top:18px"><img id="simg" src="assets/cifar_samples.webp" alt="One-step samples from vrCL on CIFAR-10." loading="lazy"></div>
+      <p class="cap" id="scap">One-step samples, CIFAR-10 (FID 3.16).</p>
+    </div>
+  </div>
+</section>
+
+<section id="citation">
+  <div class="col">
+    <h2>Citation</h2>
+    <div class="cite">
+      <button class="cpy" id="copy" type="button">Copy</button>
+<pre id="bib">@article{choi2026vrcl,
+  title   = {Towards Efficient Consistency Models via
+             Variance-Reduced Distillation},
+  author  = {Choi, Useok and Lee, Seungjoon and Cho, MyeongAh},
+  journal = {IEEE Transactions on Neural Networks and Learning Systems},
+  year    = {2026}
+}</pre>
+    </div>
+  </div>
+</section>
+
+<footer><div class="col">Department of Software Convergence, Kyung Hee University</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function tabs(el,labels,on){el.innerHTML=labels.map((l,i)=>`<button type="button" aria-pressed="${i===0}">${l}</button>`).join('');
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=[...el.children].indexOf(b);[...el.children].forEach((x,j)=>x.setAttribute('aria-pressed',j===i));on(i)})}
+
+/* ---------- ablation ---------- */
+const STEPS=[['ECT baseline',3.86],['+ student-guided reference (vrCL)',3.64],['+ stabilized unbiased estimate',3.61],['+ convolution freezing',3.57]];
+$('steps').innerHTML=STEPS.map(([n,v],i)=>`<div class="r${i===STEPS.length-1?' me':''}"><span>${n}</span><span class="d">${i?'−'+(STEPS[i-1][1]-v).toFixed(2):''}</span><b>${v.toFixed(2)}</b></div>`).join('');
+
+/* ---------- line chart helper ---------- */
+function lineChart(el,{xs,xl,series,ymin,ymax,yt,fmt,step}){
+  const svg=el.querySelector('svg'),W=el.clientWidth||640,H=Math.max(220,Math.min(300,W*.42));
+  const m={l:42,r:step?16:64,t:14,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const X=i=>m.l+(step?i/(xs.length-1):(i/(xs.length-1)))*iw, Y=v=>m.t+(1-(v-ymin)/(ymax-ymin))*ih;
+  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="${NS}">`;
+  yt.forEach(v=>{s+=`<line class="ax" x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`});
+  xl.forEach(([i,t])=>{s+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${t}</text>`});
+  series.forEach(se=>{
+    let d='';
+    if(step){se.v.forEach((v,i)=>{d+=(i?`H${X(i)}V${Y(v)}`:`M${X(0)} ${Y(v)}`)});}
+    else d=se.v.map((v,i)=>(i?'L':'M')+X(i)+' '+Y(v)).join('');
+    s+=`<path class="cv" d="${d}" fill="none" stroke="${se.c}" stroke-width="2.4" stroke-linejoin="round"/>`;
+    if(!step){se.v.forEach((v,i)=>{s+=`<circle class="pt" cx="${X(i)}" cy="${Y(v)}" r="4" fill="${se.c}"/>`});
+      const i=se.v.length-1;s+=`<text class="lab pt" x="${X(i)+10}" y="${Y(se.v[i])+4}" style="fill:${se.c}">${fmt(se.v[i])}</text>`;}
+  });
+  svg.outerHTML=s+'</svg>';
+}
+function animate(el){if(reduced)return;el.querySelectorAll('.cv').forEach((p,k)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.getBoundingClientRect();p.style.transition=`stroke-dashoffset 1.2s ease ${k*.2}s`;p.style.strokeDashoffset=0});
+  el.querySelectorAll('.pt').forEach(p=>{p.style.opacity=0;p.style.transition='opacity .4s ease 1.3s';requestAnimationFrame(()=>requestAnimationFrame(()=>p.style.opacity=1))})}
+
+/* ---------- beta schedule ---------- */
+const SV=[0.2,0.5,0.8];let si=1;
+function drawBeta(anim){
+  const n=20,K=100,xs=[...Array(n+1).keys()];
+  lineChart($('beta'),{xs,step:true,xl:[[0,'0'],[5,'25k'],[10,'50k'],[15,'75k'],[20,'100k']],
+    series:[{c:css('--acc'),v:xs.map(j=>Math.tanh(SV[si]*j))}],ymin:0,ymax:1,yt:[0,.25,.5,.75,1],fmt:v=>v===0||v===1?String(v):v.toFixed(2)});
+  if(anim)animate($('beta'));
+}
+tabs($('stabs'),SV.map(v=>'s = '+v),i=>{si=i;drawBeta(true)});
+[...$('stabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===1));
+
+/* ---------- training budget ---------- */
+const BUD=[{ect:[4.54,3.86,3.60],ours:[3.16,3.06,2.96],y:[2.8,4.8],yt:[3,3.5,4,4.5]},{ect:[2.20,2.15,2.11],ours:[2.02,2.01,2.01],y:[1.95,2.25],yt:[2.0,2.1,2.2]}];let bi=0;
+function drawBudget(anim){const B=BUD[bi];
+  lineChart($('budget'),{xs:[0,1,2],xl:[[0,'100k'],[1,'200k'],[2,'400k']],series:[{c:css('--base'),v:B.ect},{c:css('--acc'),v:B.ours}],ymin:B.y[0],ymax:B.y[1],yt:B.yt,fmt:v=>v.toFixed(2)});
+  if(anim)animate($('budget'));}
+tabs($('btabs'),['1-step','2-step'],i=>{bi=i;drawBudget(true)});
+
+/* ---------- CT comparison ---------- */
+const CT=[
+ [['CT','800k',8.70,5.83],['iCT','400k',2.83,2.46],['iCT-deep','400k',2.51,2.24],['ECT','100k',4.54,2.20],['vrCL','100k',3.16,2.02]],
+ [['CT (LPIPS)','800k',13.0,11.1],['iCT','800k',4.02,3.20],['iCT-deep','800k',3.25,2.77],['ECT','100k',5.51,3.18],['vrCL','100k',5.17,3.23]]];
+function drawCT(d){const R=CT[d];const best=k=>Math.min(...R.map(r=>r[k]));
+  $('ctab').innerHTML='<thead><tr><th>Method</th><th>Iterations</th><th>1-step FID</th><th>2-step FID</th></tr></thead><tbody>'+
+  R.map(r=>`<tr${r[0]==='vrCL'?' class="me"':''}><td>${r[0]}</td><td>${r[1]}</td><td${r[2]===best(2)?' class="b"':''}>${r[2].toFixed(2)}</td><td${r[3]===best(3)?' class="b"':''}>${r[3].toFixed(2)}</td></tr>`).join('')+'</tbody>';}
+tabs($('ttabs'),['CIFAR-10','ImageNet 64×64'],drawCT);drawCT(0);
+
+/* ---------- samples ---------- */
+const SM=[['cifar_progress','cifar_samples','One-step samples, CIFAR-10 (FID 3.16).','CIFAR-10'],['imagenet_progress','imagenet_samples','One-step samples, ImageNet 64×64 (FID 5.17).','ImageNet 64×64']];
+tabs($('xtabs'),SM.map(s=>s[3]),i=>{const s=SM[i];$('pimg').src=`assets/${s[0]}.webp`;$('pimg').alt=`Reconstructions over training iterations, vrCL top row and baseline bottom row, on ${s[3]}.`;$('simg').src=`assets/${s[1]}.webp`;$('simg').alt=`One-step samples from vrCL on ${s[3]}.`;$('scap').textContent=s[2]});
+
+/* ---------- draw, redraw, animate on view ---------- */
+let seen={beta:false,budget:false};
+drawBeta(false);drawBudget(false);
+const hide=el=>{if(reduced)return;el.querySelectorAll('.cv').forEach(p=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L});el.querySelectorAll('.pt').forEach(p=>p.style.opacity=0)};
+hide($('beta'));hide($('budget'));
+new IntersectionObserver((es,o)=>es.forEach(e=>{if(!e.isIntersecting)return;const id=e.target.id;seen[id]=true;(id==='beta'?drawBeta:drawBudget)(true);o.unobserve(e.target)}),{threshold:.5}).observe($('beta'));
+new IntersectionObserver((es,o)=>es.forEach(e=>{if(!e.isIntersecting)return;seen.budget=true;drawBudget(true);o.unobserve(e.target)}),{threshold:.5}).observe($('budget'));
+let rw;new ResizeObserver(()=>{clearTimeout(rw);rw=setTimeout(()=>{drawBeta(false);drawBudget(false);if(!seen.beta)hide($('beta'));if(!seen.budget)hide($('budget'))},120)}).observe(document.body);
+
+/* ---------- math ---------- */
+const narrow=matchMedia('(max-width: 600px)').matches;
+if(window.katex)document.querySelectorAll('.m').forEach(el=>{try{katex.render((narrow&&el.dataset.sm)||el.dataset.tex,el,{displayMode:!!el.dataset.d,throwOnError:false,trust:c=>c.command==='\\htmlClass',strict:false})}catch(e){}});
+
+/* ---------- copy ---------- */
+$('copy').addEventListener('click',()=>{navigator.clipboard.writeText($('bib').textContent).then(()=>{$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1500)})});
+</script>
+</body>
+</html>

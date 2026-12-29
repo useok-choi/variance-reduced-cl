@@ -101,7 +101,7 @@ class CommaSeparatedList(click.ParamType):
 @click.option('--sample_every',  help='How often to sample imgs', metavar='TICKS',                  type=click.IntRange(min=1), default=10, show_default=True)
 @click.option('--eval_every',    help='How often to evaluate metrics', metavar='TICKS',             type=click.IntRange(min=1), default=50, show_default=True)
 
-# ㅖarameters for Variance Reduced Consistency Training
+# Parameters for Variance-Reduced Consistency Training
 @click.option('--vrct',          help='Activate vrct',                                              is_flag=True)
 @click.option('-d',              help='How often to reduce schedule.',                              type=int, default=100, show_default=True)
 @click.option('-s',              help='sche s',                                                     type=float, default=0.5, show_default=True)
