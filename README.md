@@ -5,7 +5,7 @@ Kyung Hee University
 
 *IEEE Transactions on Neural Networks and Learning Systems (TNNLS)*
 
-[Project page](https://useok-choi.github.io/variance-reduced-cl/) · Paper (coming soon)
+[Project page](https://useok-choi.github.io/variance-reduced-cl/) · [Paper (arXiv)](https://arxiv.org/abs/2612.47028)
 
 ![vrCL overview](assets/overview.webp)
 
